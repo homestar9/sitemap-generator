@@ -16,7 +16,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
         setup();
 
         variables.appRoot  = variables.serverRoot & "tests/resources/sample-site/";
-        variables.registry = getInstance( "SitemapJobRegistry@sitemap-spider" );
+        variables.registry = getInstance( "SitemapJobRegistry@sitemap-generator" );
         variables.tempDir  = getTempDirectory() & "sitemap-job-tests/";
         // Track job records and files so afterAll() can remove them.
         variables.createdFiles = [];
@@ -186,7 +186,8 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 
             it( "runs a job with the backend named on the job", function(){
                 // Use the default backend explicitly so this test does not
-                // require the Playwright driver.
+                // require the Playwright driver. The legacy 1.x DSL also checks
+                // that SitemapService still translates it to @cbcrawler.
                 var jobId = variables.registry.queue(
                     url        = variables.appRoot,
                     filePath   = tempFile(),
@@ -251,7 +252,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
             } );
 
             it( "snapshots the module metadataPath when the job is queued", function(){
-                var settings       = getInstance( "coldbox:moduleSettings:sitemap-spider" );
+                var settings       = getInstance( "coldbox:moduleSettings:sitemap-generator" );
                 var savedPath      = settings.metadataPath;
                 var configuredPath = variables.tempDir & createUUID() & ".meta.json";
                 var laterPath      = variables.tempDir & createUUID() & ".meta.json";
@@ -284,10 +285,10 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 
             it( "falls back to the module setting for a record queued before the flags existed", function(){
                 // Simulate a persistent record that lacks newer option keys.
-                var registry = prepareMock( getInstance( "SitemapJobRegistry@sitemap-spider" ) );
+                var registry = prepareMock( getInstance( "SitemapJobRegistry@sitemap-generator" ) );
                 makePublic( registry, "recordFlag" );
                 makePublic( registry, "recordPath" );
-                var settings = getInstance( "coldbox:moduleSettings:sitemap-spider" );
+                var settings = getInstance( "coldbox:moduleSettings:sitemap-generator" );
                 var savedPath = settings.metadataPath;
                 settings.metadataPath = "/private/configured.meta.json";
 
@@ -345,7 +346,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
             it( "queue() requires a filePath", function(){
                 expect( function(){
                     variables.registry.queue( url = variables.appRoot, filePath = "" );
-                } ).toThrow( type = "sitemap-spider.FilePathRequired" );
+                } ).toThrow( type = "sitemap-generator.FilePathRequired" );
             } );
 
         } );

@@ -3,7 +3,7 @@
  */
 component {
 
-    property name="registry" inject="SitemapJobRegistry@sitemap-spider";
+    property name="registry" inject="SitemapJobRegistry@sitemap-generator";
 
     /**
      * index

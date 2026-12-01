@@ -36,6 +36,7 @@
         },
         "explorerExclude.backup": {},
         "cflint.enabled": false,
-        "boxlang.debugger.moduleVersion": "1.1.1+2"
+        "boxlang.debugger.moduleVersion": "1.1.1+2",
+        "explorerExcludeManager.backup": {}
     }
 }

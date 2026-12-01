@@ -4,7 +4,7 @@
 component{
 
 	// Module under test.
-	request.MODULE_NAME = "sitemap-spider";
+	request.MODULE_NAME = "sitemap-generator";
 
 	// Configure the test harness application.
 	this.name              = hash( getCurrentTemplatePath() );

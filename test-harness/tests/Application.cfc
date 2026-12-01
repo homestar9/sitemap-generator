@@ -4,8 +4,8 @@
 component{
 
 	// Identify the module and its source directory.
-	request.MODULE_NAME = "sitemap-spider";
-	request.MODULE_PATH = "sitemap-spider";
+	request.MODULE_NAME = "sitemap-generator";
+	request.MODULE_PATH = "sitemap-generator";
 
 	// Configure the TestBox application.
 	this.name 				= "#request.MODULE_NAME# Testing Suite";

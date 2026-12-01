@@ -25,7 +25,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 
 	// A fresh, empty in-memory store, so each spec starts clean. The app treats
 	// it as a singleton, so getInstance() would hand back a shared one. The path
-	// is passed as a string because the "-" in "sitemap-spider" would be read as
+	// is passed as a string because the "-" in "sitemap-generator" would be read as
 	// a minus sign in the dotted form.
 	/**
 	 * newStore
@@ -33,7 +33,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 	 * Returns a new in-memory job store for one example.
 	 */
 	private any function newStore(){
-		return createObject( "component", "sitemap-spider.models.jobs.InMemoryJobStore" ).init();
+		return createObject( "component", "sitemap-generator.models.jobs.InMemoryJobStore" ).init();
 	}
 
 	/**
@@ -267,7 +267,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 			 * Runs a callback with a temporary job store stub.
 			 */
 			function withStubStore( required any body ){
-				var registry  = prepareMock( getInstance( "SitemapJobRegistry@sitemap-spider" ) );
+				var registry  = prepareMock( getInstance( "SitemapJobRegistry@sitemap-generator" ) );
 				var realStore = registry.$getProperty( "store", "variables" );
 				var stub      = newStore();
 				registry.$property(
@@ -362,7 +362,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 			// make ColdBox delete the whole application, so it must swallow anything
 			// the store throws.
 			it( "never throws when the job store fails during shutdown", function(){
-				var registry  = prepareMock( getInstance( "SitemapJobRegistry@sitemap-spider" ) );
+				var registry  = prepareMock( getInstance( "SitemapJobRegistry@sitemap-generator" ) );
 				var realStore = registry.$getProperty( "store", "variables" );
 				var broken    = new tests.resources.BrokenJobStore();
 				registry.$property(

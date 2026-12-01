@@ -6,20 +6,21 @@
 component {
 
 	// Module metadata
-	this.title 				= "sitemap-spider";
+	this.title 				= "sitemap-generator";
 	this.author 			= "Angry Sam Productions";
 	this.webURL 			= "https://www.angrysam.com";
 	this.description 		= "A ColdBox Module to crawl websites and generate sitemaps.";
-	this.version 			= "@build.version@+@build.number@";
+	this.version 			= readPackageVersion();
 
 	// WireBox model namespace
-	this.modelNamespace		= "sitemap-spider";
+	this.modelNamespace		= "sitemap-generator";
 
 	// CFML mapping
-	this.cfmapping			= "sitemap-spider";
+	this.cfmapping			= "sitemap-generator";
 
-	// Required ColdBox modules
-	this.dependencies 		= [ "cbjavaloader" ];
+	// Required ColdBox modules. cbcrawler performs the crawling and bundles
+	// jsoup, so this module no longer needs cbjavaloader directly.
+	this.dependencies 		= [ "cbcrawler" ];
 
 	// SitemapJobRegistry announces these events when a background job changes
 	// state. Each listener receives { jobId, record }.
@@ -33,10 +34,12 @@ component {
 	 * Defines the module settings and their default values.
 	 */
 	function configure(){
-        // Module settings
+        // Module settings.
+        // Crawl-related settings keep their old names. SitemapService passes
+        // them to cbcrawler as per-crawl options, so existing configuration
+        // keeps working without changes.
 		variables.settings = {
-            libPath : modulePath & "/lib",
-            browserDsl : "Jsoup@sitemap-spider",
+            browserDsl : "Jsoup@cbcrawler",
             maxDepth : 10,
             maxPages : 1000,
             // Enables parallel crawling when the browser supports it.
@@ -45,7 +48,7 @@ component {
             asyncMaxThreads : 10, // Number of workers in a parallel crawl.
             // WireBox DSL for the IJobStore that saves background-job records.
             // The default store loses its records when the application restarts.
-            jobStoreDsl : "InMemoryJobStore@sitemap-spider",
+            jobStoreDsl : "InMemoryJobStore@sitemap-generator",
             // Limits the background crawls that can run at once. Parallel jobs
             // can use maxConcurrentJobs * asyncMaxThreads worker threads.
             maxConcurrentJobs : 3,
@@ -66,7 +69,7 @@ component {
             respectRobotsTxt : true, // Honors robots.txt Allow and Disallow rules.
             // Omits pages marked noindex but continues to follow their links.
             respectNoIndex : true,
-            userAgent : "sitemap-spider", // Sent with requests and matched in robots.txt.
+            userAgent : "sitemap-generator", // Sent with requests and matched in robots.txt.
             maxCrawlDelay : 10, // Maximum robots.txt Crawl-delay in seconds.
             notAllowedPattern : "\.(png|webp|svg|gif|js|css|jpg|jpeg)$|javascript:|mailto:|tel:",
             // Case-insensitive regex matched against the full URL. A match adds
@@ -129,13 +132,24 @@ component {
 	}
 
 	/**
-	 * onLoad
-	 *
-	 * Loads the bundled jsoup jar when ColdBox activates the module.
+	 * Reads the module version from box.json.
+	 * ColdBox reads this.version before configure(), so this method runs early.
+	 * Returns an empty string when box.json cannot be read.
 	 */
-	function onLoad(){
-        // Add jsoup to the application classpath.
-        wireBox.getInstance( "loader@cbjavaloader" ).appendPaths( settings.libPath );
+	private string function readPackageVersion(){
+		try {
+			var boxJsonPath = getDirectoryFromPath( getCurrentTemplatePath() ) & "box.json";
+
+			if ( !fileExists( boxJsonPath ) ) {
+				return "";
+			}
+
+			var boxJson = deserializeJSON( fileRead( boxJsonPath ) );
+
+			return boxJson.keyExists( "version" ) ? boxJson.version : "";
+		} catch ( any e ) {
+			return "";
+		}
 	}
 
 	/**
@@ -147,11 +161,11 @@ component {
 	 */
 	function onUnload(){
 		try {
-			wireBox.getInstance( "SitemapJobRegistry@sitemap-spider" ).shutdown();
+			wireBox.getInstance( "SitemapJobRegistry@sitemap-generator" ).shutdown();
 		} catch ( any e ) {
 			// Log the error but do not let it leave onUnload().
 			if ( structKeyExists( variables, "log" ) ) {
-				log.error( "sitemap-spider: error shutting down sitemap jobs: #e.message#", e );
+				log.error( "sitemap-generator: error shutting down sitemap jobs: #e.message#", e );
 			}
 		}
 	}

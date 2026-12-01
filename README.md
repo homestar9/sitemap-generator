@@ -1,10 +1,10 @@
-# sitemap-spider
+# sitemap-generator
 
-![Sitemap Spider Logo](https://github.com/homestar9/sitemap-spider/blob/master/sitemap-spider-logo.avif?raw=true)
+![Sitemap Generator Logo](https://github.com/homestar9/sitemap-generator/blob/master/sitemap-generator-logo.avif?raw=true)
 
 A ColdBox module that crawls a website and generates an XML sitemap.
 
-It starts from one or more URLs and follows links breadth-first. It honors
+It starts from one or more URLs and follows links. It can honor
 `robots.txt`, follows redirects, and writes a
 [sitemaps.org](https://www.sitemaps.org/protocol.html) `<urlset>` (or a
 `<sitemapindex>` for very large sites). By default it fetches static HTML with
@@ -23,20 +23,13 @@ not to build a competing sitemap product. See [License](#license).
 | --- | --- |
 | ColdBox | 8.x |
 | Adobe ColdFusion | 2023+ |
-| Lucee | 5, 6 |
+| Lucee | 6 |
 | BoxLang | 1 (CFML compatibility mode) |
-
-The only runtime dependency is `cbjavaloader`, which loads the bundled
-`lib/jsoup-1.21.2.jar` at module load. jsoup ships inside the package, so no
-extra download is needed for the default backend.
-
-The full test suite, including Playwright specs, passes on every supported
-engine.
 
 ## Install
 
 ```bash
-box install sitemap-spider
+box install sitemap-generator
 ```
 
 ## Quickstart
@@ -44,7 +37,7 @@ box install sitemap-spider
 Call `create()` to crawl a site. It returns the pages, sitemap XML, and timing.
 
 ```cfml
-property name="sitemapService" inject="SitemapService@sitemap-spider";
+property name="sitemapService" inject="SitemapService@sitemap-generator";
 
 var result = sitemapService.create( "https://example.com/" );
 
@@ -74,6 +67,38 @@ var result = sitemapService.create(
 );
 ```
 
+### Inspect each page as it is fetched
+
+Pass an `onPage` closure to see every page the crawl fetches, for example to
+audit its `<head>` tags. The crawl calls it once per fetched page as
+`onPage( page, progress )`. The `page` struct holds `url`, `requestedUrl`,
+`depth`, `fetchedAt`, `lastModified`, `noIndex`, `contentType`, `headers`,
+`links`, `images`, `alternates`, `videos`, and `html` for an HTML response.
+
+```cfml
+// Record the pages that are served without a <title> tag.
+var missingTitle = [];
+var result = sitemapService.create(
+    url    = "https://example.com/",
+    onPage = function( page, progress ) {
+        if ( !findNoCase( "<title", page.html ?: "" ) ) {
+            missingTitle.append( page.url );
+        }
+    }
+);
+```
+
+- Pages marked noindex are announced too, even though they stay out of the
+  sitemap.
+- With `runAsync` on, the closure runs on several threads at once, so it must
+  be thread-safe.
+- An error the closure throws is logged and the crawl continues.
+- A page is not announced if the crawl skips it before recording it: a page
+  whose canonical points at a page already recorded, a meta-refresh page, or a
+  URL `robots.txt` disallows.
+- `queue()` does not accept `onPage`, because a background job record cannot
+  store a closure.
+
 ## Publish the sitemap
 
 Save the sitemap at your site's public root so search engines can request
@@ -85,9 +110,6 @@ var result = sitemapService.create(
     filePath = expandPath( "/sitemap.xml" )
 );
 ```
-
-Most web servers serve this file directly without a ColdBox route. Add the
-generated file to `.gitignore`.
 
 Then add its public URL to `robots.txt`:
 
@@ -150,20 +172,20 @@ Each entry in `videos` looks like:
 ## Settings
 
 Override any of these in your app's `config/ColdBox.cfc` under
-`moduleSettings.sitemap-spider`. Defaults come from `ModuleConfig.cfc`.
+`moduleSettings.sitemap-generator`. Defaults come from `ModuleConfig.cfc`.
 
 ### Common crawl settings
 
 | Setting | Default | Effect |
 | --- | --- | --- |
-| `browserDsl` | `"Jsoup@sitemap-spider"` | Which browser backend fetches each URL. Set to `"Playwright@sitemap-spider"` for JavaScript rendering. |
+| `browserDsl` | `"Jsoup@cbcrawler"` | Which browser backend fetches each URL. Set to `"Playwright@cbcrawler"` for JavaScript rendering. |
 | `maxDepth` | `10` | Maximum link distance from a start URL to crawl. |
 | `maxPages` | `1000` | Maximum number of pages to record in one crawl. |
 | `runAsync` | `false` | Uses `asyncMaxThreads` workers when the backend supports parallel fetches. Workers share the `robots.txt` crawl delay. The `create()` argument overrides this setting for one crawl. |
 | `asyncMaxThreads` | `10` | Worker thread count for a parallel crawl. Only used when `runAsync` is on. |
 | `respectRobotsTxt` | `true` | Honors `robots.txt` `Disallow`, `Allow`, and `Crawl-delay`. Rules use prefix matching, so `/admin/` does not match `/admin`. |
 | `respectNoIndex` | `true` | Omits pages marked `noindex` by a robots meta tag or `X-Robots-Tag` header. Their links are still followed. An agent-scoped header such as `googlebot: noindex` also counts. |
-| `userAgent` | `"sitemap-spider"` | Sent on every fetch, and matched against `robots.txt` `User-agent` groups. |
+| `userAgent` | `"sitemap-generator"` | Sent on every fetch, and matched against `robots.txt` `User-agent` groups. |
 | `maxCrawlDelay` | `10` | Maximum `robots.txt` crawl delay in seconds. Parallel workers share this delay between fetches. |
 | `notAllowedPattern` | `\.(png\|webp\|svg\|gif\|js\|css\|jpg\|jpeg)$\|javascript:\|mailto:\|tel:` | Links matching this regex are never crawled (asset files and non-HTTP schemes). |
 | `excludePattern` | `""` (empty) | Case-insensitive regex matched against the full URL. A match adds reason `"excluded"` to `ignored`. `excludeUrls` handles exact URLs. The `create()` argument overrides this setting for one crawl. |
@@ -184,7 +206,7 @@ Override any of these in your app's `config/ColdBox.cfc` under
 | `maxUrlsPerSitemap` | `50000` | sitemaps.org per-file URL limit. Above this the output splits into a sitemap index. |
 | `maxSitemapBytes` | `52428800` | sitemaps.org per-file byte limit (50 MiB, uncompressed). Above this the output splits. |
 | `gzipOutput` | `false` | Saves compressed files with a `.gz` suffix. Child filenames and index locations also include `.gz`. See [Output and splitting](#output-and-splitting). |
-| `writeMetadata` | `false` | When true, writes a JSON sidecar holding the `stats` struct and crawl options. It uses `metadataPath` when configured, otherwise it is written next to `filePath` (`sitemap.xml` → `sitemap.xml.meta.json`). Read it later with `readMetadata()` — see [Host app integration](#host-app-integration). |
+| `writeMetadata` | `false` | When true, writes a JSON sidecar holding the `stats` struct and crawl options. It uses `metadataPath` when configured, otherwise it is written next to `filePath` (`sitemap.xml` → `sitemap.xml.meta.json`). Read it later with `readMetadata()` — see [Host app integration](#important-notes-for-host-app-integration). |
 | `metadataPath` | `""` (empty) | Default metadata filename. Set it outside the webroot to keep it private. An omitted method argument uses this setting. A non-empty argument replaces it. An explicit empty argument saves beside the sitemap. Use a distinct path for each crawl or job. |
 | `metadataIncludeUrls` | `false` | Adds full `badUrls` and `ignored` lists to metadata. Store this file outside the webroot or block `*.meta.json` at the web server. |
 | `writeLinkReport` | `false` | When true, writes a JSON report of broken links, redirects, and skipped URLs. It uses `linkReportPath` when configured, otherwise it is written next to `filePath` (`sitemap.xml` → `sitemap.xml.links.json`). Read it later with `readLinkReport()`. See [Broken link reports](#broken-link-reports). |
@@ -204,7 +226,6 @@ Override any of these in your app's `config/ColdBox.cfc` under
 | `waitStrategy` | `"networkidle"` | Playwright backend only. Page load state to wait for after navigation (`"load"` or `"networkidle"`). |
 | `waitMs` | `0` | Playwright only. Fixed wait after every navigation. Prefer `waitForSelector` for a known element. |
 | `waitForSelector` | `""` (empty) | Playwright only. Waits up to `requestTimeout` for a CSS selector. A timeout logs a warning and continues. |
-| `libPath` | `<modulePath>/lib` | Directory cbjavaloader loads the jsoup jar from. |
 
 ### Background job settings
 
@@ -215,7 +236,7 @@ These settings apply only to background jobs. See
 | --- | --- | --- |
 | `maxConcurrentJobs` | `3` | Jobs that can run at once. Other jobs remain `queued`. Each Playwright job starts a browser process. |
 | `maxRetainedJobs` | `100` | How many finished job records to keep. The oldest are dropped past this. `0` or less keeps everything. |
-| `jobStoreDsl` | `"InMemoryJobStore@sitemap-spider"` | Where job records are kept. The default keeps them in memory, so they are lost on a restart. Point it at your own `IJobStore` to keep them. |
+| `jobStoreDsl` | `"InMemoryJobStore@sitemap-generator"` | Where job records are kept. The default keeps them in memory, so they are lost on a restart. Point it at your own `IJobStore` to keep them. |
 | `jobNodeId` | `""` (empty) | Names this app server in job records. Empty uses the machine's host name. Only matters when several servers share one job store. |
 
 The next four settings apply only when `IJobStore.isShared()` returns `true`.
@@ -231,19 +252,23 @@ The default in-memory store does not schedule these tasks. See
 
 ## Browser backends
 
-The `browserDsl` setting selects how each URL is fetched. Both backends share
-the `IBrowser` interface in `models/browsers/`.
+The `browserDsl` setting selects how each URL is fetched. Both backends live in
+the cbcrawler module and share its `IBrowser` interface.
 
 | Backend | `browserDsl` | Use it for |
 | --- | --- | --- |
-| jsoup (default) | `Jsoup@sitemap-spider` | Static HTML. Fast, no extra dependency. Links and content already present in the server-rendered HTML. |
-| Playwright | `Playwright@sitemap-spider` | Pages whose links or content are added by JavaScript in the browser. Requires the optional `cbPlaywright` module. |
+| jsoup (default) | `Jsoup@cbcrawler` | Static HTML. Fast, no extra dependency. Links and content already present in the server-rendered HTML. |
+| Playwright | `Playwright@cbcrawler` | Pages whose links or content are added by JavaScript in the browser. Requires the optional `cbPlaywright` module. |
+
+Legacy `*@sitemap-spider` values from 1.x configuration still work; they are
+translated to `*@cbcrawler` with a deprecation warning in the log.
 
 The `browserDsl` argument to `create()` or `SitemapJobRegistry.queue()` overrides
 the setting for one crawl. Each Playwright crawl starts a browser process, so
 use it only for sites that need JavaScript.
 
-Custom browser implementations must follow the `IBrowser` interface. See
+Custom browser implementations must follow the
+`cbcrawler.models.browsers.IBrowser` interface. See
 [Custom browser backends](docs/link-report.md#custom-browser-backends) for the
 failure details required by link reports.
 
@@ -310,7 +335,7 @@ Playwright renders JavaScript in headless Chromium. Set it up as follows:
 - **`filePath`** saves the primary sitemap there (creating the directory if
   needed). When the output splits, that path receives the `<sitemapindex>` and
   each child sitemap is written beside it. A write failure throws
-  `sitemap-spider.SaveFailed`.
+  `sitemap-generator.SaveFailed`.
 - **`publicBaseUrl`** is the absolute URL prefix the child sitemaps are served
   from, used for the `<sitemapindex>` `<loc>` entries. When omitted, it is
   derived from the first start URL's directory.
@@ -383,7 +408,7 @@ stylesheets, scripts, and linked files:
 
 ```cfml
 moduleSettings = {
-    "sitemap-spider" : { checkAssets : true, writeLinkReport : true }
+    "sitemap-generator" : { checkAssets : true, writeLinkReport : true }
 };
 ```
 
@@ -393,7 +418,7 @@ server because they can reveal failed and deliberately skipped URLs.
 See [Broken link report reference](docs/link-report.md) for the JSON format,
 failure reasons, asset behavior, and custom browser requirements.
 
-## Host app integration
+## Important Notes for Host App Integration
 
 Host applications usually save the sitemap in the webroot, list it in
 `robots.txt`, and save generation statistics.
@@ -423,7 +448,7 @@ become public:
 
 ```cfml
 moduleSettings = {
-    "sitemap-spider" : {
+    "sitemap-generator" : {
         metadataPath : expandPath( "/../private/sitemap.xml.meta.json" )
     }
 };
@@ -450,7 +475,7 @@ overrides the setting, read its returned `result.metadataPath`. Keep
 admin action, queue a job and poll it or listen for its completion event.
 
 ```cfml
-property name="jobs" inject="SitemapJobRegistry@sitemap-spider";
+property name="jobs" inject="SitemapJobRegistry@sitemap-generator";
 
 // Returns a job id immediately; the crawl runs on a pool thread.
 var jobId = jobs.queue(
@@ -473,7 +498,7 @@ restarts too.
 thread pool. Use it for concurrent crawls, progress, or cancellation.
 
 ```cfml
-property name="jobs" inject="SitemapJobRegistry@sitemap-spider";
+property name="jobs" inject="SitemapJobRegistry@sitemap-generator";
 
 // filePath is required because the background job must save its output.
 var jobId = jobs.queue(
@@ -567,7 +592,7 @@ it:
 
 ```cfml
 moduleSettings = {
-    "sitemap-spider" : { jobStoreDsl : "MyDbJobStore@myapp" }
+    "sitemap-generator" : { jobStoreDsl : "MyDbJobStore@myapp" }
 };
 ```
 
@@ -588,11 +613,16 @@ With a durable store, your application must requeue jobs left `queued` after a
 stop. It must also decide whether to retry `interrupted` jobs. Use `attempts` to
 limit retries.
 
+## Releases
+
+Releases are performed by [`commandbox-release`](https://github.com/homestar9/commandbox-release).
+
 ## Third-party software
 
-This package bundles [jsoup](https://jsoup.org/) (`lib/jsoup-1.21.2.jar`),
-copyright Jonathan Hedley, used under the MIT License. jsoup's own terms apply
-to it, not the terms below.
+Crawling is performed by the MIT-licensed
+[cbcrawler](https://github.com/homestar9/cbcrawler) module, which bundles
+[jsoup](https://jsoup.org/), copyright Jonathan Hedley, also under the MIT
+License. Their own terms apply to them, not the terms below.
 
 ## License
 
@@ -608,7 +638,7 @@ In plain terms:
 
 This summary is not the license. [LICENSE.md](LICENSE.md) governs use.
 
-sitemap-spider is source-available, not open source. PolyForm Perimeter
+sitemap-generator is source-available, not open source. PolyForm Perimeter
 restricts using it to compete with this module.
 
 Copyright Angry Sam Productions, Inc.

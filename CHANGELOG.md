@@ -9,6 +9,65 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `create()` accepts an `onPage` closure and passes it to cbcrawler. The crawl
+  calls it once per fetched page, noindex pages included, with the page's HTML
+  and response headers. It must be thread-safe under `runAsync`. An error it
+  throws is logged and the crawl continues. `queue()` does not take it.
+
+### Changed
+
+- **Renamed from `sitemap-spider` to `sitemap-generator`** on ForgeBox and
+  GitHub. The old name read like a hosted product; this is a module that a
+  product uses. To migrate:
+  - box.json: depend on `"sitemap-generator": "^2.0.0"` and remove
+    `sitemap-spider`.
+  - WireBox: inject `SitemapService@sitemap-generator`,
+    `SitemapJobRegistry@sitemap-generator`, and so on.
+  - Settings: move `moduleSettings[ "sitemap-spider" ]` to
+    `moduleSettings[ "sitemap-generator" ]`. A `jobStoreDsl` that names
+    `InMemoryJobStore@sitemap-spider` must use the new suffix too.
+  - Exception types: `sitemap-generator.SaveFailed`,
+    `.MetadataSaveFailed`, `.LinkReportSaveFailed`, and `.FilePathRequired`.
+  - Scheduler tasks: `sitemap-generator:recover-interrupted-jobs`,
+    `:record-job-progress`, and `:recover-dead-jobs`.
+  - The default `userAgent` is now `"sitemap-generator"`. A `robots.txt` group
+    written for `User-agent: sitemap-spider` no longer matches. Set
+    `userAgent : "sitemap-spider"` to keep the old behavior.
+  - Legacy `*@sitemap-spider` `browserDsl` values are still translated (see
+    below).
+- **The crawler now lives in its own module,
+  [cbcrawler](https://github.com/homestar9/cbcrawler)** (MIT licensed), so
+  other applications can reuse it. `Crawler`, `Parser`, `RobotsParser`,
+  `CrawlProgress`, the `models/browsers/` backends, and the bundled jsoup jar
+  all moved there. sitemap-spider now depends on cbcrawler instead of
+  cbjavaloader and keeps everything sitemap-specific: XML generation, the
+  broken link report, metadata files, background jobs, and the
+  priority/lastModFallback page fields.
+- **No configuration changes are needed for normal use.** Every crawl-related
+  setting keeps its old name in this module; `SitemapService` passes them to
+  cbcrawler as per-crawl options on every crawl.
+- The default `browserDsl` is now `"Jsoup@cbcrawler"`. Legacy
+  `*@sitemap-spider` values are translated automatically with a deprecation
+  warning in the log.
+
+### Breaking changes
+
+- Direct `getInstance()` of `Crawler@sitemap-spider`, `Parser@sitemap-spider`,
+  `RobotsParser@sitemap-spider`, or `CrawlProgress@sitemap-spider` no longer
+  resolves. Use the `@cbcrawler` namespace instead. `Crawler.crawl()` also has
+  a new signature there: `crawl( urls, options, progress, onPage )`.
+- Custom `IBrowser` implementations that used `implements` must point at
+  `cbcrawler.models.browsers.IBrowser`. The method contract is unchanged.
+- Raw crawl output changes for anyone consuming it directly: page structs gain
+  `fetchedAt` (the fetch time), and `priority` is added by `SitemapService`
+  after the crawl instead of by the crawler. The `create()` result is
+  unchanged.
+- The `libPath` setting was removed. cbcrawler loads the jsoup jar itself.
+- Lucee 5 is no longer supported. The module is tested on Lucee 6, Adobe
+  ColdFusion 2023+, and BoxLang 1.
+
 ## [1.1.0] - 2026-07-30
 
 ### Added

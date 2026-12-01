@@ -48,7 +48,7 @@ test-harness/modules/**
 test-harness/temp/**
 test-harness/media/**
 
-## Build scratch dirs created by build/Build.cfc init()
+## Build scratch dirs created by commandbox-release
 .artifacts/
 .tmp/
 .vscode/

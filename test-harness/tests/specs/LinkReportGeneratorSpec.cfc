@@ -12,7 +12,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 		super.beforeAll();
 		setup();
 
-		variables.generator = getInstance( "LinkReportGenerator@sitemap-spider" );
+		variables.generator = getInstance( "LinkReportGenerator@sitemap-generator" );
 		variables.root      = "http://example.test/";
 	}
 

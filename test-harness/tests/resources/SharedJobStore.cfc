@@ -3,7 +3,7 @@
  * Scheduler specs use it to enable heartbeat and stale-job tasks.
  */
 component
-	extends="sitemap-spider.models.jobs.InMemoryJobStore"
+	extends="sitemap-generator.models.jobs.InMemoryJobStore"
 	hint   ="In-memory job store that reports itself as shared for scheduler tests"
 {
 

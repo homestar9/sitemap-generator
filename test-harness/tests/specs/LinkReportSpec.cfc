@@ -15,8 +15,8 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 		setup();
 
 		variables.appRoot = variables.serverRoot & "tests/resources/sample-site/";
-		variables.tempDir = getTempDirectory() & "sitemap-spider-linkreport-spec/";
-		variables.service = getInstance( "sitemapService@sitemap-spider" );
+		variables.tempDir = getTempDirectory() & "sitemap-generator-linkreport-spec/";
+		variables.service = getInstance( "sitemapService@sitemap-generator" );
 
 		// Save a sitemap with the report disabled.
 		variables.plainFilePath = variables.tempDir & "plain/sitemap.xml";
@@ -135,7 +135,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 			} );
 
 			it( "strips .gz so a compressed sitemap gets a plain sidecar name", function(){
-				var settings = getInstance( "coldbox:moduleSettings:sitemap-spider" );
+				var settings = getInstance( "coldbox:moduleSettings:sitemap-generator" );
 				var saved    = settings.gzipOutput;
 				settings.gzipOutput = true;
 				try {
@@ -174,7 +174,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 						// A directory cannot be overwritten with a file.
 						linkReportPath  = variables.tempDir
 					);
-				} ).toThrow( type = "sitemap-spider.LinkReportSaveFailed" );
+				} ).toThrow( type = "sitemap-generator.LinkReportSaveFailed" );
 			} );
 
 		} );

@@ -20,21 +20,21 @@ component {
 		var scheduleTimerTasks = shouldScheduleTimerTasks();
 
 		// Recover jobs after startup so a slow store does not delay the first request.
-		task( "sitemap-spider:recover-interrupted-jobs" )
+		task( "sitemap-generator:recover-interrupted-jobs" )
 			.call( function(){
-				var recovered = getInstance( "SitemapJobRegistry@sitemap-spider" ).sweepOrphanedJobs();
+				var recovered = getInstance( "SitemapJobRegistry@sitemap-generator" ).sweepOrphanedJobs();
 				if ( recovered > 0 ) {
-					variables.log.info( "sitemap-spider: marked #recovered# job(s) interrupted after a restart" );
+					variables.log.info( "sitemap-generator: marked #recovered# job(s) interrupted after a restart" );
 				}
 			} )
 			.delay( 10, "seconds" )
 			.onFailure( function( task, exception ){
-				variables.log.error( "sitemap-spider: could not recover jobs after restart: #exception.message#", exception );
+				variables.log.error( "sitemap-generator: could not recover jobs after restart: #exception.message#", exception );
 			} );
 
-		var progressTask = task( "sitemap-spider:record-job-progress" )
+		var progressTask = task( "sitemap-generator:record-job-progress" )
 			.call( function(){
-				getInstance( "SitemapJobRegistry@sitemap-spider" ).heartbeatRunningJobs();
+				getInstance( "SitemapJobRegistry@sitemap-generator" ).heartbeatRunningJobs();
 			} )
 			.every( max( 1, variables.moduleSettings.jobHeartbeatSeconds ), "seconds" )
 			// Wait until application startup has finished.
@@ -45,14 +45,14 @@ component {
 				return jobStoreIsShared();
 			} )
 			.onFailure( function( task, exception ){
-				variables.log.error( "sitemap-spider: could not record job progress: #exception.message#", exception );
+				variables.log.error( "sitemap-generator: could not record job progress: #exception.message#", exception );
 			} );
 
-		var reaperTask = task( "sitemap-spider:recover-dead-jobs" )
+		var reaperTask = task( "sitemap-generator:recover-dead-jobs" )
 			.call( function(){
-				var recovered = getInstance( "SitemapJobRegistry@sitemap-spider" ).reapStaleJobs();
+				var recovered = getInstance( "SitemapJobRegistry@sitemap-generator" ).reapStaleJobs();
 				if ( recovered > 0 ) {
-					variables.log.info( "sitemap-spider: marked #recovered# job(s) interrupted after their process died" );
+					variables.log.info( "sitemap-generator: marked #recovered# job(s) interrupted after their process died" );
 				}
 			} )
 			.every( max( 5, variables.moduleSettings.jobReaperIntervalSeconds ), "seconds" )
@@ -63,7 +63,7 @@ component {
 				return variables.moduleSettings.jobReaperEnabled && jobStoreIsShared();
 			} )
 			.onFailure( function( task, exception ){
-				variables.log.error( "sitemap-spider: could not recover dead jobs: #exception.message#", exception );
+				variables.log.error( "sitemap-generator: could not recover dead jobs: #exception.message#", exception );
 			} );
 
 		// Disable repeating tasks for a single-server store so ColdBox does not
@@ -86,7 +86,7 @@ component {
 			return getInstance( variables.moduleSettings.jobStoreDsl ).isShared();
 		} catch ( any e ) {
 			variables.log.warn(
-				"sitemap-spider: could not ask the job store whether it is shared (#e.message#). The background tasks will be scheduled and decide per run instead."
+				"sitemap-generator: could not ask the job store whether it is shared (#e.message#). The background tasks will be scheduled and decide per run instead."
 			);
 			return true;
 		}
@@ -101,7 +101,7 @@ component {
 	 */
 	private boolean function jobStoreIsShared(){
 		try {
-			return getInstance( "SitemapJobRegistry@sitemap-spider" ).usesSharedStore();
+			return getInstance( "SitemapJobRegistry@sitemap-generator" ).usesSharedStore();
 		} catch ( any e ) {
 			return false;
 		}

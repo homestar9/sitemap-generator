@@ -1,6 +1,6 @@
-# sitemap-spider - AI Agent Instructions
+# sitemap-generator - AI Agent Instructions
 
-**sitemap-spider** is a Coldbox module designed to generate website sitemaps.
+**sitemap-generator** is a Coldbox module designed to generate website sitemaps.
 
 This document provides an overview of the project structure, conventions, dependencies, and AI integration guidelines for agents working on this codebase. It is designed to be a living document that evolves with the project, so please refer back to it as needed and update it if you make changes that affect the information contained herein.
 
@@ -8,23 +8,34 @@ This document provides an overview of the project structure, conventions, depend
 
 - **Language:** CFML (ColdFusion Markup Language)
 - **Framework:** ColdBox 8.x (MVC, Dependency Injection via WireBox)
-- **Engines:** Adobe ColdFusion 2023+, Lucee 5, 6, and Boxlang 1 (CFML compat)
+- **Engines:** Adobe ColdFusion 2023+, Lucee 6, and Boxlang 1 (CFML compat)
 - **Test Framework:** TestBox 7.x (BDD-style specs. Unit, integration, and contract tests)
 - **Package Manager:** CommandBox (ForgeBox dependencies in `box.json`)
 - **Port:** 61002 (configured in each `server-*.json`)
 
 ## Core Application Structure
 
-All application code lives in `models/`. The crawl runs through this call flow:
+All application code lives in `models/`. Crawling itself lives in the separate
+**cbcrawler** module (extracted from this module in 2.0.0; sibling repo
+`../cbcrawler`). A sitemap run goes through this call flow:
 
-`SitemapService.create()` → `Crawler.crawl()` (breadth-first queue) →
-`models/browsers/Jsoup.fetchUrl()` (jsoup loaded via cbjavaloader) → `Parser`
-(extracts links, canonical URL, last-modified, nofollow) →
+`SitemapService.create()` → `Crawler@cbcrawler.crawl( urls, options )`
+(breadth-first queue; jsoup or Playwright fetches, link/canonical/last-modified
+parsing) → `SitemapService` adds the sitemap-only page fields (`priority` from
+crawl depth, the `lastModFallback` substitution using `page.fetchedAt`) →
 `SitemapGenerator.generate()` → XML string.
 
-The browser backend that fetches each URL is selected by the `browserDsl` module
-setting in `ModuleConfig.cfc` (default `Jsoup@sitemap-spider`). Browser
-implementations live in `models/browsers/` and share the `IBrowser` interface.
+`SitemapService` passes this module's crawl settings (same setting names as
+1.x) to cbcrawler as per-crawl options, so existing configuration keeps
+working. cbcrawler's own module settings are only defaults for other cbcrawler
+consumers in the same application — never rely on them for sitemap behavior;
+pass everything through the options struct.
+
+The browser backend that fetches each URL is selected by the `browserDsl`
+module setting in `ModuleConfig.cfc` (default `Jsoup@cbcrawler`). Browser
+implementations live in cbcrawler's `models/browsers/` and share its `IBrowser`
+interface. Legacy `*@sitemap-spider` DSL values are translated by
+`SitemapService.translateBrowserDsl()` with a deprecation warning.
 
 The same crawl also feeds an optional broken link report:
 `Crawler` records each failure with its HTTP status, reason, and the pages that
@@ -33,20 +44,24 @@ when `writeLinkReport` is on. Turning on `checkAssets` adds a second phase after
 the page crawl that calls `IBrowser.checkUrl()` once per unique on-host asset.
 Assets never become pages and never reach the sitemap XML.
 
-Two contract details the report depends on:
+Two contract details the report depends on (both defined in cbcrawler):
 
 - `fetchUrl()` throws `StatusCodeException` with `errorCode` set to the HTTP
   status and `extendedInfo` set to JSON holding `status`, `url`, and `chain`.
-  `Crawler.classifyFetchError()` reads them and degrades to `status: 0` /
-  `reason: "unknown"` when a backend omits them.
+  cbcrawler's `Crawler.classifyFetchError()` reads them and degrades to
+  `status: 0` / `reason: "unknown"` when a backend omits them.
 - `checkUrl()` never throws. It returns
   `{ ok, status, url, redirectChain, error }` for every URL.
 
 ## Key Dependencies and Modules
 
-- **Runtime:** `cbjavaloader` is the only runtime dependency (`box.json`,
-  `ModuleConfig.cfc`). Its `onLoad()` loads the jsoup jar from `lib/` so the
-  Jsoup browser can parse HTML.
+- **Runtime:** `cbcrawler` is the only runtime dependency (`box.json`,
+  `ModuleConfig.cfc`). It performs all crawling and bundles jsoup (loaded via
+  its own cbjavaloader dependency).
+- **Dev-time wiring:** the test harness registers cbcrawler from the sibling
+  checkout `../cbcrawler` through the `moduleroot` mapping (see
+  `test-harness/config/Coldbox.cfc`), so cbcrawler source edits apply
+  immediately with no install step.
 
 ## Project-Specific Conventions
 
@@ -67,6 +82,10 @@ Two contract details the report depends on:
 
 ### Gotchas to watch out for
 
+- **Checkout folder name:** the test harness loads the module from
+  `/moduleroot/sitemap-generator`, and ColdBox takes that physical path from the
+  module name. The checkout folder must be named `sitemap-generator`, and
+  `cbcrawler` must be checked out beside it.
 - **DI Availability:** When injecting a property with `inject="..."`, the property is not available in the `init()` method. If you need to perform setup that requires injected dependencies, use the `onDiComplete()` method instead, which is called by WireBox after injection is complete.
 
 ## Testing
@@ -85,6 +104,15 @@ http://localhost:61002/tests/runner.cfm
 # You can run multiple test bundles at once by comma-separating them:
 box testbox run runner="http://localhost:61002/tests/runner.cfm" bundles="tests.specs.ModuleSpec" verbose=false
 ```
+
+## Releasing
+
+Releases use [commandbox-release](https://github.com/homestar9/commandbox-release).
+Settings live in `release.json` (branch, engines, test runner, publish targets).
+Add notes under `## [Unreleased]` in `CHANGELOG.md`, then run
+`box release publish <level> --dryRun` followed by `box release publish <level>`.
+`ModuleConfig.cfc` reads `this.version` from `box.json`, so there are no
+version tokens to replace.
 
 ## AI Integration
 

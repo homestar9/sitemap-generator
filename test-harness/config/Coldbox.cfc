@@ -46,7 +46,7 @@ component{
 		// Keep robots.txt rules enabled but skip its two-second crawl delay.
 		// RobotsParserSpec tests the delay calculation separately.
 		moduleSettings = {
-			"sitemap-spider" : { maxCrawlDelay : 0 }
+			"sitemap-generator" : { maxCrawlDelay : 0 }
 		};
 
 		// Register interceptors in execution order.
@@ -74,8 +74,19 @@ component{
 	 * afterAspectsLoad
 	 *
 	 * Registers and activates the module under test.
+	 *
+	 * cbcrawler loads first, straight from its sibling checkout, because
+	 * sitemap-generator depends on it. This uses live cbcrawler source; no
+	 * install step is needed. CI without a sibling checkout can install
+	 * cbcrawler into test-harness/modules instead.
 	 */
 	function afterAspectsLoad( event, interceptData, rc, prc ){
+
+		controller.getModuleService()
+			.registerAndActivateModule(
+				moduleName 		= "cbcrawler",
+				invocationPath 	= "moduleroot"
+			);
 
 		controller.getModuleService()
 			.registerAndActivateModule(

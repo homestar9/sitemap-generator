@@ -1,5 +1,5 @@
 {
-    "name":"sitemap-spider-boxlang@1",
+    "name":"sitemap-generator-boxlang@1",
     "app":{
         "serverHomeDirectory":".engine/boxlang-cfml",
         "cfengine":"boxlang@1"
@@ -17,8 +17,8 @@
         "allowedExt":"webmanifest,avif",
         "webroot":"test-harness",
         "aliases":{
-            "/moduleroot/sitemap-spider":"./",
-            "/modules/sitemap-spider":"./"
+            "/moduleroot/sitemap-generator":"./",
+            "/modules/sitemap-generator":"./"
         }
     },
     "JVM":{
@@ -26,7 +26,7 @@
         "javaVersion":"openjdk21_jre",
         "args":"-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=8888"
     },
-    "openBrowser":false,
+    "openBrowser":"false",
     "cfconfig":{
         "file":".cfconfig.json"
     },

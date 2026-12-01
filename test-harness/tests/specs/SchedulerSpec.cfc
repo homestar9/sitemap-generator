@@ -5,13 +5,13 @@
 component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 
 	// The scheduler ColdBox builds from config/Scheduler.cfc for this module.
-	variables.schedulerName = "cbScheduler@sitemap-spider";
+	variables.schedulerName = "cbScheduler@sitemap-generator";
 
 	variables.timerTasks = [
-		"sitemap-spider:record-job-progress",
-		"sitemap-spider:recover-dead-jobs"
+		"sitemap-generator:record-job-progress",
+		"sitemap-generator:recover-dead-jobs"
 	];
-	variables.bootTask = "sitemap-spider:recover-interrupted-jobs";
+	variables.bootTask = "sitemap-generator:recover-interrupted-jobs";
 
 	/**
 	 * beforeAll
@@ -77,7 +77,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 	 * @body  Called with the registry once the swap is in place.
 	 */
 	private void function withStore( required any store, required any body ){
-		var registry  = prepareMock( getInstance( "SitemapJobRegistry@sitemap-spider" ) );
+		var registry  = prepareMock( getInstance( "SitemapJobRegistry@sitemap-generator" ) );
 		var realStore = registry.$getProperty( "store", "variables" );
 		registry.$property(
 			propertyName  = "store",
@@ -110,7 +110,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 			 * Returns a registry whose dependency injection is incomplete.
 			 */
 			function halfBuilt(){
-				return createObject( "component", "sitemap-spider.models.jobs.SitemapJobRegistry" ).init();
+				return createObject( "component", "sitemap-generator.models.jobs.SitemapJobRegistry" ).init();
 			}
 
 			it( "reports no shared store instead of throwing", function(){
@@ -154,7 +154,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 
 		describe( "with the default in-memory store", function(){
 			it( "reports itself as not shared", function(){
-				expect( getInstance( "InMemoryJobStore@sitemap-spider" ).isShared() ).toBeFalse();
+				expect( getInstance( "InMemoryJobStore@sitemap-generator" ).isShared() ).toBeFalse();
 			} );
 
 			it( "holds both timer tasks back, because neither could achieve anything", function(){
@@ -197,7 +197,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 				var shared = new tests.resources.SharedJobStore();
 				withStore( shared, function( registry ){
 					var jobId    = createUUID();
-					var progress = getInstance( "CrawlProgress@sitemap-spider" );
+					var progress = getInstance( "CrawlProgress@cbcrawler" );
 					progress.setStatus( "running" );
 					progress.incrementPages();
 

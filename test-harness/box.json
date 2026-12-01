@@ -1,7 +1,7 @@
 {
-    "name":"Sitemap Spider",
+    "name":"Sitemap Generator",
     "version":"0.0.0",
-    "slug":"sitemap-spider",
+    "slug":"sitemap-generator",
     "private":true,
     "description":"",
     "dependencies":{

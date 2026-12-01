@@ -7,8 +7,8 @@ component
 	hint     ="Runs sitemap crawls as background jobs and tracks their progress"
 {
 
-	property name="settings"           inject="coldbox:moduleSettings:sitemap-spider";
-	property name="sitemapService"     inject="SitemapService@sitemap-spider";
+	property name="settings"           inject="coldbox:moduleSettings:sitemap-generator";
+	property name="sitemapService"     inject="SitemapService@sitemap-generator";
 	property name="asyncManager"       inject="coldbox:asyncManager";
 	property name="interceptorService" inject="coldbox:interceptorService";
 	property name="logger"             inject="logbox:logger:{this}";
@@ -169,7 +169,7 @@ component
 
 		if ( !len( arguments.filePath ) ) {
 			throw(
-				type    = "sitemap-spider.FilePathRequired",
+				type    = "sitemap-generator.FilePathRequired",
 				message = "A background sitemap job needs a filePath to write the result to."
 			);
 		}
@@ -177,7 +177,7 @@ component
 		var jobId = createUUID();
 
 		// Keep live counters in memory while the job runs.
-		variables.progressMap.put( jobId, wirebox.getInstance( "CrawlProgress@sitemap-spider" ) );
+		variables.progressMap.put( jobId, wirebox.getInstance( "CrawlProgress@cbcrawler" ) );
 
 		// Save every create() argument because the original request ends before the job.
 		var record = {
@@ -249,7 +249,7 @@ component
 		var record   = variables.store.get( arguments.jobId );
 		var progress = variables.progressMap.get( arguments.jobId );
 		if ( isNull( progress ) ) {
-			progress = wirebox.getInstance( "CrawlProgress@sitemap-spider" );
+			progress = wirebox.getInstance( "CrawlProgress@cbcrawler" );
 			variables.progressMap.put( arguments.jobId, progress );
 		}
 		progress.setStatus( "running" );

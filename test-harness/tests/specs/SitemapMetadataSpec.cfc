@@ -16,8 +16,8 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 		setup();
 
 		variables.appRoot = variables.serverRoot & "tests/resources/sample-site/";
-		variables.tempDir = getTempDirectory() & "sitemap-spider-metadata-spec/";
-		variables.service = getInstance( "sitemapService@sitemap-spider" );
+		variables.tempDir = getTempDirectory() & "sitemap-generator-metadata-spec/";
+		variables.service = getInstance( "sitemapService@sitemap-generator" );
 
 		// Collect statistics without saving a sitemap.
 		variables.baseline = variables.service.create( variables.appRoot );
@@ -116,7 +116,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 			} );
 
 			it( "writes the sidecar to a caller-specified metadataPath", function(){
-				var settings       = getInstance( "coldbox:moduleSettings:sitemap-spider" );
+				var settings       = getInstance( "coldbox:moduleSettings:sitemap-generator" );
 				var savedPath      = settings.metadataPath;
 				var configuredPath = variables.tempDir & "configured/unused.meta.json";
 				var customPath     = variables.tempDir & "private/stats.meta.json";
@@ -140,7 +140,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 			} );
 
 			it( "uses the module metadataPath when the argument is omitted", function(){
-				var settings       = getInstance( "coldbox:moduleSettings:sitemap-spider" );
+				var settings       = getInstance( "coldbox:moduleSettings:sitemap-generator" );
 				var savedPath      = settings.metadataPath;
 				var configuredPath = variables.tempDir & "configured/default.meta.json";
 				var sitemapPath    = variables.tempDir & "configured/sitemap.xml";
@@ -166,7 +166,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 			} );
 
 			it( "lets an explicit empty metadataPath force adjacent derivation", function(){
-				var settings       = getInstance( "coldbox:moduleSettings:sitemap-spider" );
+				var settings       = getInstance( "coldbox:moduleSettings:sitemap-generator" );
 				var savedPath      = settings.metadataPath;
 				var configuredPath = variables.tempDir & "configured/should-not-exist.meta.json";
 				var sitemapPath    = variables.tempDir & "adjacent/sitemap.xml";
@@ -188,7 +188,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 			} );
 
 			it( "does not write configured metadata when writeMetadata is false", function(){
-				var settings       = getInstance( "coldbox:moduleSettings:sitemap-spider" );
+				var settings       = getInstance( "coldbox:moduleSettings:sitemap-generator" );
 				var savedPath      = settings.metadataPath;
 				var configuredPath = variables.tempDir & "disabled/should-not-exist.meta.json";
 				settings.metadataPath = configuredPath;
@@ -221,7 +221,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 			} );
 
 			it( "derives the sidecar name from the pre-gzip filename when gzipOutput is on", function(){
-				var settings   = getInstance( "coldbox:moduleSettings:sitemap-spider" );
+				var settings   = getInstance( "coldbox:moduleSettings:sitemap-generator" );
 				var savedFlag  = settings.gzipOutput;
 				settings.gzipOutput = true;
 				try {

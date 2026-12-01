@@ -1,5 +1,5 @@
 {
-    "name":"sitemap-spider-lucee@6",
+    "name":"sitemap-generator-lucee@6",
     "app":{
         "serverHomeDirectory":".engine/lucee6",
         "cfengine":"lucee@6"
@@ -14,7 +14,7 @@
         "allowedExt":"webmanifest,avif",
         "webroot":"test-harness",
         "aliases":{
-            "/moduleroot/sitemap-spider":"./"
+            "/moduleroot/sitemap-generator":"./"
         }
     },
     "openBrowser":"false",

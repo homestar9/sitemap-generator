@@ -35,7 +35,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 
 		// Crawl the sample site once and share the result across the specs below.
 		variables.appRoot = variables.serverRoot & "tests/resources/sample-site/";
-		var sitemapService = getInstance( "sitemapService@sitemap-spider" );
+		var sitemapService = getInstance( "sitemapService@sitemap-generator" );
 		variables.result = sitemapService.create( variables.appRoot );
 	}
 
@@ -80,11 +80,11 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 	 * checkAssets before returning.
 	 */
 	private struct function crawlBrokenAssets(){
-		var settings = getInstance( "coldbox:moduleSettings:sitemap-spider" );
+		var settings = getInstance( "coldbox:moduleSettings:sitemap-generator" );
 		var saved    = settings.checkAssets;
 		settings.checkAssets = true;
 		try {
-			return getInstance( "sitemapService@sitemap-spider" )
+			return getInstance( "sitemapService@sitemap-generator" )
 				.create( variables.appRoot & "broken-assets.cfm" );
 		} finally {
 			settings.checkAssets = saved;
@@ -179,7 +179,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 			} );
 
 			it( "records unreachable links as bad URLs", function(){
-				// index.cfm links to a page that returns 500, so it lands in badUrls.
+				// index.cfm links to a missing page, so it lands in badUrls.
 				expect( variables.result.badUrls ).toBeStruct();
 				expect( variables.result.badUrls ).toHaveKey( variables.appRoot & "missing.cfm" );
 				// Each bad URL entry carries a "message" describing the failure.
@@ -191,10 +191,10 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 			it( "records the real status code and reason for a failed page", function(){
 				var missingUrl = variables.appRoot & "missing.cfm";
 
-				// The engine handles every request under this mapping, so a file that
-				// is missing from disk returns 500 rather than 404.
-				expect( variables.result.badUrls[ missingUrl ].status ).toBe( 500 );
-				expect( variables.result.badUrls[ missingUrl ].reason ).toBe( "serverError" );
+				// Current Lucee 6.2 builds return 404 for a missing template.
+				// Older builds returned 500, which this spec used to expect.
+				expect( variables.result.badUrls[ missingUrl ].status ).toBe( 404 );
+				expect( variables.result.badUrls[ missingUrl ].reason ).toBe( "notFound" );
 				expect( variables.result.badUrls[ missingUrl ].kind ).toBe( "page" );
 			} );
 
@@ -274,7 +274,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 			} );
 
 			it( "checks no assets when checkAssets is off", function(){
-				var result = getInstance( "sitemapService@sitemap-spider" )
+				var result = getInstance( "sitemapService@sitemap-generator" )
 					.create( variables.appRoot & "broken-assets.cfm" );
 
 				expect( result.stats.assetsCheckedCount ).toBe( 0 );
@@ -291,7 +291,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 				var oldUrl = variables.appRoot & "redirect-old.cfm";
 				var newUrl = variables.appRoot & "redirect-new.cfm";
 
-				var result = getInstance( "sitemapService@sitemap-spider" ).create( oldUrl );
+				var result = getInstance( "sitemapService@sitemap-generator" ).create( oldUrl );
 
 				expect( hasPage( result.pages, newUrl ) ).toBeTrue();
 				expect( hasPage( result.pages, oldUrl ) ).toBeFalse();
@@ -301,7 +301,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 				var oldUrl = variables.appRoot & "location-old.cfm";
 				var newUrl = variables.appRoot & "location-new.cfm";
 
-				var result = getInstance( "sitemapService@sitemap-spider" ).create( oldUrl );
+				var result = getInstance( "sitemapService@sitemap-generator" ).create( oldUrl );
 
 				expect( hasPage( result.pages, newUrl ) ).toBeTrue();
 				expect( hasPage( result.pages, oldUrl ) ).toBeFalse();
@@ -311,7 +311,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 				var oldUrl = variables.appRoot & "location-old.cfm";
 				var newUrl = variables.appRoot & "location-new.cfm";
 
-				var result = getInstance( "sitemapService@sitemap-spider" ).create( oldUrl );
+				var result = getInstance( "sitemapService@sitemap-generator" ).create( oldUrl );
 
 				var byFrom = {};
 				for ( var entry in result.redirects ) {
@@ -326,13 +326,13 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 
 			it( "stops a redirect loop at maxRedirects and records it as bad", function(){
 				var loopUrl = variables.appRoot & "redirect-loop.cfm";
-				var settings = getInstance( "coldbox:moduleSettings:sitemap-spider" );
+				var settings = getInstance( "coldbox:moduleSettings:sitemap-generator" );
 				var savedMax = settings.maxRedirects;
 				// Keep the hop-limit low so the test is fast; the fixture redirects to
 				// itself, so without a limit the fetch would never return.
 				settings.maxRedirects = 3;
 				try {
-					var result = getInstance( "sitemapService@sitemap-spider" ).create( loopUrl );
+					var result = getInstance( "sitemapService@sitemap-generator" ).create( loopUrl );
 					expect( result.badUrls ).toHaveKey( loopUrl );
 					expect( hasPage( result.pages, loopUrl ) ).toBeFalse();
 				} finally {
@@ -342,7 +342,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 
 			it( "does not carry pages over from a previous crawl", function(){
 				// WireBox can reuse Crawler, so crawl() must clear the first result.
-				var service = getInstance( "sitemapService@sitemap-spider" );
+				var service = getInstance( "sitemapService@sitemap-generator" );
 				service.create( variables.appRoot & "redirect-old.cfm" );
 				var second = service.create( variables.appRoot & "location-old.cfm" );
 
@@ -363,7 +363,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 				var noindexUrl = variables.appRoot & "noindex.cfm";
 				var childUrl   = variables.appRoot & "noindex-child.cfm";
 
-				var result = getInstance( "sitemapService@sitemap-spider" ).create( noindexUrl );
+				var result = getInstance( "sitemapService@sitemap-generator" ).create( noindexUrl );
 
 				// noindex skips the page but does not block its child link.
 				expect( hasPage( result.pages, noindexUrl ) ).toBeFalse();
@@ -380,7 +380,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 			it( "excludes a page served with an X-Robots-Tag noindex header", function(){
 				var xrobotsUrl = variables.appRoot & "xrobots.cfm";
 
-				var result = getInstance( "sitemapService@sitemap-spider" ).create( xrobotsUrl );
+				var result = getInstance( "sitemapService@sitemap-generator" ).create( xrobotsUrl );
 
 				expect( hasPage( result.pages, xrobotsUrl ) ).toBeFalse();
 
@@ -394,15 +394,69 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 
 			it( "lists noindex pages when respectNoIndex is off", function(){
 				var noindexUrl = variables.appRoot & "noindex.cfm";
-				var settings   = getInstance( "coldbox:moduleSettings:sitemap-spider" );
+				var settings   = getInstance( "coldbox:moduleSettings:sitemap-generator" );
 				var savedFlag  = settings.respectNoIndex;
 				settings.respectNoIndex = false;
 				try {
-					var result = getInstance( "sitemapService@sitemap-spider" ).create( noindexUrl );
+					var result = getInstance( "sitemapService@sitemap-generator" ).create( noindexUrl );
 					expect( hasPage( result.pages, noindexUrl ) ).toBeTrue();
 				} finally {
 					settings.respectNoIndex = savedFlag;
 				}
+			} );
+
+		} );
+
+		describe( "onPage callback", function(){
+
+			it( "announces each fetched page once with its HTML and headers", function(){
+				var announced = {};
+				var result = getInstance( "sitemapService@sitemap-generator" ).create(
+					url    = variables.appRoot,
+					onPage = function( page, progress ){
+						announced[ page.url ] = ( announced.keyExists( page.url ) ? announced[ page.url ] : 0 ) + 1;
+						announced[ "last" ] = page;
+					}
+				);
+				var lastPage = announced[ "last" ];
+				announced.delete( "last" );
+
+				for ( var key in [ "url", "requestedUrl", "html", "headers", "noIndex" ] ) {
+					expect( lastPage ).toHaveKey( key );
+				}
+				for ( var page in result.pages ) {
+					expect( announced ).toHaveKey( page.url );
+				}
+				for ( var pageUrl in announced ) {
+					expect( announced[ pageUrl ] ).toBe( 1, "#pageUrl# announced more than once" );
+				}
+			} );
+
+			it( "announces a noindex page but still leaves it out of the sitemap", function(){
+				var noindexUrl = variables.appRoot & "noindex.cfm";
+				var announced  = {};
+				var result = getInstance( "sitemapService@sitemap-generator" ).create(
+					url    = noindexUrl,
+					onPage = function( page, progress ){
+						announced[ page.url ] = page.noIndex;
+					}
+				);
+
+				expect( announced ).toHaveKey( noindexUrl );
+				expect( announced[ noindexUrl ] ).toBeTrue();
+				expect( hasPage( result.pages, noindexUrl ) ).toBeFalse();
+			} );
+
+			it( "keeps crawling when the callback throws", function(){
+				var result = getInstance( "sitemapService@sitemap-generator" ).create(
+					url    = variables.appRoot,
+					onPage = function( page, progress ){
+						throw( type = "test.OnPageFailure", message = "callback failure" );
+					}
+				);
+
+				expect( result.pages.len() ).toBe( variables.result.pages.len() );
+				expect( result.sitemap ).toBe( variables.result.sitemap );
 			} );
 
 		} );
@@ -412,7 +466,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 			it( "crawls an orphan page and its links when passed via seedUrls", function(){
 				// Seed the unlinked page. Its relative link requires the fetched URL
 				// as Parser.parseHtml()'s base URI.
-				var result = getInstance( "sitemapService@sitemap-spider" )
+				var result = getInstance( "sitemapService@sitemap-generator" )
 					.create(
 						url      = variables.appRoot,
 						seedUrls = [ variables.appRoot & "noBaseHref.cfm" ]
@@ -429,7 +483,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 			it( "writes the sitemap to disk and reports saved=true when filePath is given", function(){
 				variables.savedSitemapFile = getTempDirectory() & "sitemap-task10-" & getTickCount() & ".xml";
 
-				var result = getInstance( "sitemapService@sitemap-spider" )
+				var result = getInstance( "sitemapService@sitemap-generator" )
 					.create( url = variables.appRoot, filePath = variables.savedSitemapFile );
 
 				expect( result.saved ).toBeTrue();
@@ -445,7 +499,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 
 			it( "splits into an index and child files when the crawl exceeds maxUrlsPerSitemap", function(){
 				// Lower the shared limit to split the sitemap, then restore it.
-				var settings   = getInstance( "coldbox:moduleSettings:sitemap-spider" );
+				var settings   = getInstance( "coldbox:moduleSettings:sitemap-generator" );
 				var originalMax = settings.maxUrlsPerSitemap;
 				variables.splitOutDir = getTempDirectory() & "sitemap-split-" & getTickCount() & "/";
 				var indexPath  = variables.splitOutDir & "sitemap.xml";
@@ -453,7 +507,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 				try {
 					settings.maxUrlsPerSitemap = 2;
 
-					var result = getInstance( "sitemapService@sitemap-spider" )
+					var result = getInstance( "sitemapService@sitemap-generator" )
 						.create( url = variables.appRoot, filePath = indexPath );
 
 					expect( result.type ).toBe( "index" );
@@ -481,7 +535,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 
 			it( "records page images and emits <image:image> when includeImages is on", function(){
 				// Enable images for this crawl without changing the module setting.
-				var result = getInstance( "sitemapService@sitemap-spider" )
+				var result = getInstance( "sitemapService@sitemap-generator" )
 					.create( url = variables.appRoot, includeImages = true );
 
 				// The index page carries the sample image on its page struct.
@@ -498,7 +552,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 
 			it( "leaves images out when the crawl passes includeImages false", function(){
 				// Omitting includeImages uses the disabled module setting.
-				var result = getInstance( "sitemapService@sitemap-spider" )
+				var result = getInstance( "sitemapService@sitemap-generator" )
 					.create( url = variables.appRoot, includeImages = false );
 
 				expect( pageFor( result.pages, variables.appRoot ).images.len() ).toBe( 0 );
@@ -511,7 +565,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 
 			it( "records alternates and emits <xhtml:link> when includeHreflang is on", function(){
 				// Keep both the off-host "es" and local "x-default" alternates.
-				var result = getInstance( "sitemapService@sitemap-spider" )
+				var result = getInstance( "sitemapService@sitemap-generator" )
 					.create( url = variables.appRoot, includeHreflang = true );
 
 				var alternates = pageFor( result.pages, variables.appRoot ).alternates;
@@ -529,7 +583,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 
 			it( "records videos and emits <video:video> when includeVideos is on", function(){
 				// The HTML video uses the page title and meta description.
-				var result = getInstance( "sitemapService@sitemap-spider" )
+				var result = getInstance( "sitemapService@sitemap-generator" )
 					.create( url = variables.appRoot, includeVideos = true );
 
 				var videos = pageFor( result.pages, variables.appRoot ).videos;
@@ -555,7 +609,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 				// Seed the unlinked JSON-LD VideoObject. Its fields override page
 				// values, and PT1M33S becomes 93 seconds.
 				var pageUrl = variables.appRoot & "video-jsonld.cfm";
-				var result  = getInstance( "sitemapService@sitemap-spider" ).create(
+				var result  = getInstance( "sitemapService@sitemap-generator" ).create(
 					url           = variables.appRoot,
 					seedUrls      = [ pageUrl ],
 					includeVideos = true
@@ -583,7 +637,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 
 			// Compare sorted results because parallel visit order is not deterministic.
 			it( "finds the same pages as the synchronous crawl", function(){
-				var async = getInstance( "sitemapService@sitemap-spider" )
+				var async = getInstance( "sitemapService@sitemap-generator" )
 					.create( url = variables.appRoot, runAsync = true );
 
 				expect( async.runAsync ).toBeTrue();
@@ -599,7 +653,7 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 			it( "produces a stable page set across repeated parallel crawls", function(){
 				var expected = pageUrls( variables.result.pages ).sort( "textnocase" );
 				for ( var i = 1; i <= 3; i++ ){
-					var async = getInstance( "sitemapService@sitemap-spider" )
+					var async = getInstance( "sitemapService@sitemap-generator" )
 						.create( url = variables.appRoot, runAsync = true );
 					expect( pageUrls( async.pages ).sort( "textnocase" ) ).toBe( expected );
 				}

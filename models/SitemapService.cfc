@@ -2,11 +2,11 @@ component
     hint="I am the sitemap service"
 {
 
-    property name="generator" inject="SitemapGenerator@sitemap-spider";
-    property name="linkReportGenerator" inject="LinkReportGenerator@sitemap-spider";
-    property name="settings" inject="coldbox:moduleSettings:sitemap-spider";
+    property name="generator" inject="SitemapGenerator@sitemap-generator";
+    property name="linkReportGenerator" inject="LinkReportGenerator@sitemap-generator";
+    property name="settings" inject="coldbox:moduleSettings:sitemap-generator";
     // Supplies the module version written to metadata files.
-    property name="moduleConfig" inject="coldbox:moduleConfig:sitemap-spider";
+    property name="moduleConfig" inject="coldbox:moduleConfig:sitemap-generator";
     property name="logger" inject="logbox:logger:{this}";
     // Resolves a new Crawler for each create() call.
     property name="wirebox" inject="Wirebox";
@@ -38,6 +38,10 @@ component
      *   Empty uses the first URL's directory.
      * @runAsync Enables parallel workers when the browser supports them.
      * @progress CrawlProgress object used for counts and cancellation.
+     * @onPage Closure called once per successfully fetched page as
+     *   onPage( page, progress ). The page struct includes the HTML and response
+     *   headers. Pages marked noindex are announced too. It must be thread-safe
+     *   when runAsync is on. An error it throws is logged and the crawl continues.
      * @browserDsl Browser backend for this crawl. Empty uses the module setting.
      * @includeImages Enables image sitemap entries for this crawl.
      * @includeHreflang Enables hreflang entries for this crawl.
@@ -61,6 +65,7 @@ component
         string publicBaseUrl = "", // Absolute URL prefix for <sitemapindex> entries
         boolean runAsync, // Defaults to settings.runAsync below
         any progress, // Optional CrawlProgress for live tracking + cancellation
+        any onPage, // Optional closure called once per fetched page
         string browserDsl = "", // Per-crawl browser backend; empty uses the setting
         boolean includeImages, // Defaults to settings.includeImages below
         boolean includeHreflang, // Defaults to settings.includeHreflang below
@@ -101,26 +106,68 @@ component
 
         // Crawler stores crawl state in variables scope. Each call must use a
         // fresh instance so concurrent crawls cannot overwrite each other.
-        var crawler = wirebox.getInstance( "Crawler@sitemap-spider" );
+        var crawler = wirebox.getInstance( "Crawler@cbcrawler" );
 
-        // Pass progress only when the caller supplied it. Crawler creates a
-        // default CrawlProgress object when this key is absent.
-        var crawlArgs = {
-            urls = crawlSeeds,
-            excludeUrls = arguments.excludeUrls,
-            excludePattern = arguments.excludePattern,
-            runAsync = arguments.runAsync,
-            browserDsl = arguments.browserDsl,
-            includeImages = arguments.includeImages,
+        // Pass this module's crawl settings to cbcrawler as per-crawl options.
+        // cbcrawler has its own module settings, so every value the crawl needs
+        // must be sent here; anything omitted would fall back to cbcrawler's
+        // defaults instead of this module's configuration.
+        var crawlOptions = {
+            maxDepth               = settings.maxDepth,
+            maxPages               = settings.maxPages,
+            asyncMaxThreads        = settings.asyncMaxThreads,
+            respectRobotsTxt       = settings.respectRobotsTxt,
+            respectNoIndex         = settings.respectNoIndex,
+            userAgent              = settings.userAgent,
+            maxCrawlDelay          = settings.maxCrawlDelay,
+            notAllowedPattern      = settings.notAllowedPattern,
+            sessionParams          = settings.sessionParams,
+            checkAssets            = settings.checkAssets,
+            maxAssetChecks         = settings.maxAssetChecks,
+            trackInboundLinks      = settings.trackInboundLinks,
+            maxInboundLinks        = settings.maxInboundLinks,
+            requestTimeout         = settings.requestTimeout,
+            maxBodySize            = settings.maxBodySize,
+            maxRedirects           = settings.maxRedirects,
+            waitStrategy           = settings.waitStrategy,
+            waitMs                 = settings.waitMs,
+            waitForSelector        = settings.waitForSelector,
+            htmlContentTypePattern = settings.htmlContentTypePattern,
+            // Per-call values with their module fallbacks.
+            runAsync        = arguments.runAsync,
+            excludeUrls     = arguments.excludeUrls,
+            excludePattern  = len( arguments.excludePattern ) ? arguments.excludePattern : settings.excludePattern,
+            browserDsl      = translateBrowserDsl( len( arguments.browserDsl ) ? arguments.browserDsl : settings.browserDsl ),
+            includeImages   = arguments.includeImages,
             includeHreflang = arguments.includeHreflang,
-            includeVideos = arguments.includeVideos
+            includeVideos   = arguments.includeVideos
+        };
+
+        // Pass progress and onPage only when the caller supplied them. Crawler
+        // creates a default CrawlProgress object when that key is absent.
+        var crawlArgs = {
+            urls    = crawlSeeds,
+            options = crawlOptions
         };
         if ( !isNull( arguments.progress ) ) {
             crawlArgs.progress = arguments.progress;
         }
+        if ( !isNull( arguments.onPage ) ) {
+            crawlArgs.onPage = arguments.onPage;
+        }
 
         // Crawl the site and collect its pages.
         var result = crawler.crawl( argumentCollection = crawlArgs );
+
+        // Add the sitemap-only page fields on top of the generic crawl result:
+        // priority comes from crawl depth, and lastModFallback can substitute
+        // the fetch time when a page reports no last-modified value.
+        for ( var page in result.pages ) {
+            page[ "priority" ] = max( 0.1, settings.priority - ( settings.priorityDecrement * page.depth ) );
+            if ( !isDate( page.lastModified ) && settings.lastModFallback == "crawlTime" ) {
+                page[ "lastModified" ] = page.fetchedAt;
+            }
+        }
 
         // Build the public URL prefix used by split sitemap files.
         var baseUrl = len( arguments.publicBaseUrl )
@@ -170,7 +217,7 @@ component
             } catch ( any e ) {
                 logger.error( "Failed to save sitemap to #outputFilePath#: #e.message#", e );
                 throw(
-                    type = "sitemap-spider.SaveFailed",
+                    type = "sitemap-generator.SaveFailed",
                     message = "Could not save sitemap to '#outputFilePath#'",
                     detail = e.message
                 );
@@ -206,7 +253,7 @@ component
             } catch ( any e ) {
                 logger.error( "Failed to save sitemap metadata to #metadataTarget#: #e.message#", e );
                 throw(
-                    type = "sitemap-spider.MetadataSaveFailed",
+                    type = "sitemap-generator.MetadataSaveFailed",
                     message = "Could not save sitemap metadata to '#metadataTarget#'",
                     detail = e.message
                 );
@@ -234,7 +281,7 @@ component
             } catch ( any e ) {
                 logger.error( "Failed to save link report to #linkReportTarget#: #e.message#", e );
                 throw(
-                    type = "sitemap-spider.LinkReportSaveFailed",
+                    type = "sitemap-generator.LinkReportSaveFailed",
                     message = "Could not save link report to '#linkReportTarget#'",
                     detail = e.message
                 );
@@ -346,6 +393,22 @@ component
             "assetsCheckedCount": arguments.crawlResult.assetsChecked,
             "assetsBrokenCount": countBadAssets( arguments.crawlResult.badUrls )
         };
+    }
+
+    /**
+     * translateBrowserDsl
+     *
+     * Maps a legacy *@sitemap-spider browser DSL to its new home in cbcrawler.
+     * The crawler moved to the cbcrawler module in 2.0.0, so old configuration
+     * keeps working, with a deprecation warning in the log.
+     */
+    private string function translateBrowserDsl( required string dsl ) {
+        if ( reFindNoCase( "@sitemap-spider$", arguments.dsl ) ) {
+            var translated = arguments.dsl.reReplaceNoCase( "@sitemap-spider$", "@cbcrawler" );
+            logger.warn( "browserDsl '#arguments.dsl#' is deprecated; use '#translated#' instead" );
+            return translated;
+        }
+        return arguments.dsl;
     }
 
     /**

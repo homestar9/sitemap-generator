@@ -1,6 +1,6 @@
 # Broken link reports
 
-`sitemap-spider` can save a JSON report containing broken pages, redirects, and
+`sitemap-generator` can save a JSON report containing broken pages, redirects, and
 skipped URLs found during a crawl.
 
 ## Create a report
@@ -107,7 +107,7 @@ Disable this feature with:
 
 ```cfml
 moduleSettings = {
-    "sitemap-spider" : {
+    "sitemap-generator" : {
         trackInboundLinks : false
     }
 };
@@ -122,7 +122,7 @@ images, stylesheets, scripts, and linked files:
 
 ```cfml
 moduleSettings = {
-    "sitemap-spider" : {
+    "sitemap-generator" : {
         writeLinkReport : true,
         checkAssets     : true
     }
@@ -143,8 +143,10 @@ Broken assets use `kind : "asset"` and are counted by
 
 ## Custom browser backends
 
-`IBrowser` requires `fetchUrl()`, `checkUrl()`, `getText()`, `shutdown()`, and
-`supportsParallel()`. Extending `BaseBrowser` provides `checkUrl()`,
+Browser backends live in the [cbcrawler](https://github.com/homestar9/cbcrawler)
+module. Its `IBrowser` interface (`cbcrawler.models.browsers.IBrowser`)
+requires `fetchUrl()`, `checkUrl()`, `getText()`, `shutdown()`, and
+`supportsParallel()`. Extending its `BaseBrowser` provides `checkUrl()`,
 `shutdown()`, and `supportsParallel()`. A custom backend must implement
 `fetchUrl()` and `getText()`.
 
@@ -163,4 +165,4 @@ Two rules allow link reports to classify failures:
 - The report does not change the generated sitemap XML.
 - Store reports outside the webroot or block `*.links.json` at the web server.
   Reports can reveal failed and deliberately skipped URLs.
-- A report write failure throws `sitemap-spider.LinkReportSaveFailed`.
+- A report write failure throws `sitemap-generator.LinkReportSaveFailed`.
