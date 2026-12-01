@@ -407,6 +407,36 @@ component extends="coldbox.system.testing.BaseTestCase" appMapping="root" {
 
 		} );
 
+		describe( "default notAllowedPattern", function(){
+
+			it( "matches cbcrawler's default", function(){
+				var ours  = getInstance( "coldbox:moduleSettings:sitemap-generator" ).notAllowedPattern;
+				var theirs = getInstance( "coldbox:moduleSettings:cbcrawler" ).notAllowedPattern;
+				expect( ours ).toBe( theirs );
+			} );
+
+			it( "skips assets, including cache-busted ones, but not pages or PDFs", function(){
+				var pattern = getInstance( "coldbox:moduleSettings:sitemap-generator" ).notAllowedPattern;
+				for ( var assetUrl in [
+					"https://example.com/site.css?v=3",
+					"https://example.com/hero.avif",
+					"https://example.com/fonts/body.woff2",
+					"https://example.com/favicon.ico",
+					"mailto:info@example.com"
+				] ) {
+					expect( reFindNoCase( pattern, assetUrl ) ).toBeGT( 0, "#assetUrl# should be skipped" );
+				}
+				for ( var pageUrl in [
+					"https://example.com/about/",
+					"https://example.com/guide.pdf",
+					"https://example.com/page.cfm?css=1"
+				] ) {
+					expect( reFindNoCase( pattern, pageUrl ) ).toBe( 0, "#pageUrl# should be crawled" );
+				}
+			} );
+
+		} );
+
 		describe( "onPage callback", function(){
 
 			it( "announces each fetched page once with its HTML and headers", function(){

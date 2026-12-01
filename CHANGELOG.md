@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The default `notAllowedPattern` now matches cbcrawler 1.0.0's. In 2.0.0 this
+  module still sent the old, narrower pattern, so cbcrawler's wider default
+  never reached sitemap crawls. It also skips `.avif`, `.ico`, `.bmp`, `.tif`,
+  `.map`, font, audio, video, `.zip`, and `.gz` URLs, and matches file URLs that
+  end in a query string, such as `site.css?v=3`. These URLs go to the asset check
+  instead of being fetched as pages. PDFs are still crawled. A
+  `notAllowedPattern` you set yourself is unchanged.
+
 ## [2.0.0] - 2026-12-01
 
 ### Added

@@ -71,7 +71,11 @@ component {
             respectNoIndex : true,
             userAgent : "sitemap-generator", // Sent with requests and matched in robots.txt.
             maxCrawlDelay : 10, // Maximum robots.txt Crawl-delay in seconds.
-            notAllowedPattern : "\.(png|webp|svg|gif|js|css|jpg|jpeg)$|javascript:|mailto:|tel:",
+            // URLs matching this regex are not fetched as pages. On-host matches
+            // still go to assets for checkAssets. The optional query string
+            // catches cache-busted files such as site.css?v=3. Matches
+            // cbcrawler's default.
+            notAllowedPattern : "\.(png|jpe?g|gif|webp|avif|svg|ico|bmp|tiff?|js|css|map|woff2?|ttf|otf|eot|mp3|mp4|m4a|wav|ogg|webm|mov|zip|gz)(\?.*)?$|javascript:|mailto:|tel:",
             // Case-insensitive regex matched against the full URL. A match adds
             // the URL to ignored with reason "excluded". Empty disables it.
             excludePattern : "",
